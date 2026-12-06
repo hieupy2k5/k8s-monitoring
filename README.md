@@ -20,15 +20,7 @@ Prometheus thu thập số liệu từ cụm Kubernetes và gửi một phần s
 
 ## Yêu cầu
 
-Docker, kind, kubectl, Helm 3, Python 3 (chạy trong Linux hoặc WSL2). Các script mặc định dùng context `kind-monitoring` và namespace `monitoring`.
-
-## Bí mật
-
-Repo không chứa mật khẩu hay token. Các thông tin này nằm trong Secret của Kubernetes:
-
-- `clickhouse-auth`: tài khoản ClickHouse cho remote write, tạo thủ công trước khi cài ClickHouse;
-- `clickhouse-alert-writer`, `clickhouse-metrics-reader`: do `clickhouse/create-alert-writer.sh` và `anomaly/setup-clickhouse-anomaly.sh` sinh mật khẩu ngẫu nhiên;
-- `alertmanager-telegram`: do `telegram/setup-telegram.sh` tạo, token được nhập ẩn trong terminal.
+Docker, kind, kubectl, Helm 3, Python 3 (chạy trong Linux hoặc WSL2). Các script mặc định dùng context `kind-monitoring` và namespace `monitoring`. Mật khẩu và token không nằm trong repo mà được lưu trong Secret của Kubernetes.
 
 ## Triển khai tóm tắt
 
@@ -46,5 +38,3 @@ helm install monitoring prometheus-community/kube-prometheus-stack -n monitoring
 bash k8s-monitoring/helm-upgrade.sh
 bash k8s-monitoring/anomaly/setup-clickhouse-anomaly.sh
 ```
-
-Thứ tự chạy các thực nghiệm có trong `experiments/run_all.sh` và `experiments/repeat_all.sh`.
