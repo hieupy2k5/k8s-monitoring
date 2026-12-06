@@ -1,0 +1,144 @@
+# Luat canh bao cua de tai (bo sung cho bo luat mac dinh cua kube-prometheus-stack).
+# Nguong "for" ngan hon mac dinh de phat hien nhanh trong moi truong lab.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: k8s-lab-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring   # de Prometheus Operator nap luat
+spec:
+  groups:
+    - name: lab.node
+      rules:
+        - alert: NodeNotReady
+          expr: max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 0
+          for: 1m
+          labels: {severity: critical, source: k8s-lab}
+          annotations:
+            summary: "Node {{ $labels.node }} không ở trạng thái Ready"
+            description: "Kubelet trên node {{ $labels.node }} không báo Ready quá 1 phút."
+        - alert: NodeExporterDown
+          expr: up{job="node-exporter"} == 0
+          for: 1m
+          labels: {severity: critical, source: k8s-lab}
+          annotations:
+            summary: "Mất kết nối node-exporter trên {{ $labels.node }}"
+            description: "Prometheus không lấy được metrics từ node-exporter ({{ $labels.instance }}) quá 1 phút."
+        - alert: NodeCPUHigh
+          expr: 100 * (1 - avg by (node) (rate(node_cpu_seconds_total{mode="idle"}[2m]))) > 85
+          for: 5m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "CPU node {{ $labels.node }} vượt 85% ({{ $value | printf \"%.0f\" }}%)"
+        - alert: NodeMemoryHigh
+          expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90
+          for: 5m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Bộ nhớ node {{ $labels.node }} vượt 90% ({{ $value | printf \"%.0f\" }}%)"
+        - alert: NodeDiskAlmostFull
+          expr: |
+            100 * (1 - node_filesystem_avail_bytes{mountpoint="/var",fstype!~"tmpfs|overlay"}
+                     / node_filesystem_size_bytes{mountpoint="/var",fstype!~"tmpfs|overlay"}) > 85
+          for: 5m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Ổ đĩa /var trên node {{ $labels.node }} đã dùng {{ $value | printf \"%.0f\" }}%"
+
+    - name: lab.pod
+      rules:
+        - alert: PodCrashLooping
+          expr: |
+            # Trang thai doi qua lai Error <-> CrashLoopBackOff -> dung max_over_time de khong reset "for"
+            max by (namespace, pod, container) (max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[3m])) == 1
+            or
+            max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[10m])) >= 3
+          for: 1m
+          labels: {severity: critical, source: k8s-lab}
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} khởi động lại liên tục"
+            description: "Container {{ $labels.container }} đang CrashLoopBackOff hoặc restart ≥ 3 lần trong 10 phút."
+        - alert: ContainerOOMKilled
+          expr: |
+            max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) == 1
+            and on (namespace, pod, container)
+            max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[10m])) > 0
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} bị OOMKilled (vượt giới hạn bộ nhớ)"
+        - alert: ContainerWaiting
+          expr: |
+            # Khong group theo reason: ErrImagePull <-> ImagePullBackOff doi qua lai se lam reset "for"
+            max by (namespace, pod, container) (
+              kube_pod_container_status_waiting_reason{reason=~"ErrImagePull|ImagePullBackOff|CreateContainerConfigError|CreateContainerError|InvalidImageName"}
+            ) == 1
+          for: 1m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }} không khởi động được (lỗi image/cấu hình)"
+        - alert: PodNotRunning
+          expr: sum by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Unknown|Failed"}) > 0
+          for: 3m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} không ở trạng thái Running quá 3 phút"
+        # CFS quota lam container bi throttle o ~85-90% limit -> nguong 80%
+        - alert: ContainerCPUHigh
+          expr: |
+            sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!="",container!="POD"}[2m]))
+            / sum by (namespace, pod, container) (kube_pod_container_resource_limits{resource="cpu"}) > 0.8
+          for: 2m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} dùng {{ $value | humanizePercentage }} giới hạn CPU"
+        - alert: ContainerMemoryHigh
+          expr: |
+            sum by (namespace, pod, container) (container_memory_working_set_bytes{container!="",container!="POD"})
+            / sum by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory"}) > 0.85
+          for: 2m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} dùng {{ $value | humanizePercentage }} giới hạn bộ nhớ"
+
+    - name: lab.storage
+      rules:
+        - alert: PVCAlmostFull
+          expr: |
+            max by (namespace, persistentvolumeclaim) (local_path_pvc_used_bytes)
+            / on (namespace, persistentvolumeclaim)
+            max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes) > 0.80
+          for: 1m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} đã dùng {{ $value | humanizePercentage }} dung lượng"
+        - alert: PVCCriticallyFull
+          expr: |
+            max by (namespace, persistentvolumeclaim) (local_path_pvc_used_bytes)
+            / on (namespace, persistentvolumeclaim)
+            max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes) > 0.95
+          for: 1m
+          labels: {severity: critical, source: k8s-lab}
+          annotations:
+            summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} sắp đầy ({{ $value | humanizePercentage }})"
+
+    - name: lab.pipeline
+      rules:
+        - alert: ClickHouseUnavailable
+          expr: max by (namespace, statefulset) (kube_statefulset_status_replicas_ready{namespace="monitoring",statefulset="clickhouse"}) < 1
+          for: 1m
+          labels: {severity: critical, source: k8s-lab}
+          annotations:
+            summary: "ClickHouse không sẵn sàng – dữ liệu dài hạn tạm thời không ghi được"
+        - alert: RemoteWriteToClickHouseLagging
+          expr: |
+            max by (remote_name) (
+              prometheus_remote_storage_highest_timestamp_in_seconds
+              - ignoring (remote_name, url) group_right
+              prometheus_remote_storage_queue_highest_sent_timestamp_seconds{remote_name="clickhouse"}
+            ) > 120
+          for: 1m
+          labels: {severity: warning, source: k8s-lab}
+          annotations:
+            summary: "Gửi dữ liệu sang ClickHouse đang chậm {{ $value | printf \"%.0f\" }} giây"
+            description: "Mẫu vẫn được giữ trong WAL của Prometheus và sẽ được gửi bù khi ClickHouse hoạt động lại."

@@ -1,0 +1,65 @@
+# Do dung luong thuc te cua cac PV local-path (kind khong cung cap kubelet_volume_stats_* cho hostPath).
+# Moi 30 s chay `du` tren thu muc PV va ghi metric local_path_pvc_used_bytes vao textfile collector
+# cua node-exporter (/var/lib/node_exporter/textfile tren node).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: pvc-usage-exporter
+  namespace: monitoring
+  labels:
+    app: pvc-usage-exporter
+spec:
+  selector:
+    matchLabels:
+      app: pvc-usage-exporter
+  template:
+    metadata:
+      labels:
+        app: pvc-usage-exporter
+    spec:
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: du
+          image: busybox:1.36.1
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                tmp=/textfile/local_path_pvc.prom.$$
+                {
+                  echo '# HELP local_path_pvc_used_bytes Dung luong da dung cua thu muc PV local-path (du -sk).'
+                  echo '# TYPE local_path_pvc_used_bytes gauge'
+                  for d in /pv/pvc-*; do
+                    [ -d "$d" ] || continue
+                    b=${d##*/}; pv=${b%%_*}; rest=${b#*_}; ns=${rest%%_*}; pvc=${rest#*_}
+                    kb=$(du -sk "$d" 2>/dev/null | cut -f1)
+                    echo "local_path_pvc_used_bytes{persistentvolume=\"$pv\",namespace=\"$ns\",persistentvolumeclaim=\"$pvc\"} $((kb*1024))"
+                  done
+                } > "$tmp" && mv "$tmp" /textfile/local_path_pvc.prom
+                sleep 30
+              done
+          securityContext:
+            runAsUser: 0
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - name: pv
+              mountPath: /pv
+              readOnly: true
+            - name: textfile
+              mountPath: /textfile
+      volumes:
+        - name: pv
+          hostPath:
+            path: /var/local-path-provisioner
+            type: DirectoryOrCreate
+        - name: textfile
+          hostPath:
+            path: /var/lib/node_exporter/textfile
+            type: DirectoryOrCreate

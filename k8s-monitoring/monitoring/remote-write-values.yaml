@@ -1,0 +1,23 @@
+prometheus:
+  prometheusSpec:
+    remoteWrite:
+      - name: clickhouse
+        url: http://clickhouse-remote-write.monitoring.svc.cluster.local:9363/write
+        basicAuth:
+          username:
+            name: clickhouse-auth
+            key: username
+          password:
+            name: clickhouse-auth
+            key: password
+        remoteTimeout: 30s
+        writeRelabelConfigs:
+          - sourceLabels: [__name__]
+            # Metric gui sang ClickHouse de luu dai han (xem docs/KIEN_TRUC_DU_LIEU.md)
+            regex: 'up|ALERTS|kube_node_info|kube_node_status_condition|kube_pod_status_phase|kube_pod_container_status_restarts_total|kube_pod_container_status_last_terminated_reason|container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_network_receive_bytes_total|container_network_transmit_bytes_total|node_filesystem_avail_bytes|node_filesystem_size_bytes|local_path_pvc_used_bytes|kube_persistentvolumeclaim_resource_requests_storage_bytes'
+            action: keep
+        queueConfig:
+          minShards: 1
+          maxShards: 1
+          maxSamplesPerSend: 2000
+          batchSendDeadline: 10s

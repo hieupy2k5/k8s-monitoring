@@ -1,0 +1,3 @@
+grafana:
+  plugins:
+    - grafana-clickhouse-datasource@4.23.4

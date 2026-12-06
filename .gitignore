@@ -1,0 +1,9 @@
+# Chi dua code len repo; tai lieu, bao cao va ket qua do giu o may.
+/*
+!/.gitignore
+!/README.md
+!/k8s-monitoring/
+!/experiments/
+
+__pycache__/
+*.pyc

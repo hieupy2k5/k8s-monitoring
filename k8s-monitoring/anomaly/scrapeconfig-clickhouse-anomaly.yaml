@@ -1,0 +1,22 @@
+# Prometheus lay diem bat thuong dai han tu ClickHouse qua HTTP (FORMAT Prometheus).
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: clickhouse-anomaly
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  jobName: clickhouse-anomaly
+  scrapeInterval: 60s
+  scrapeTimeout: 20s
+  metricsPath: /
+  params:
+    query: ["SELECT * FROM observability.anomaly_prometheus FORMAT Prometheus"]
+  fallbackScrapeProtocol: PrometheusText0.0.4
+  honorLabels: true   # giu nhan namespace cua workload (khong bi doi thanh exported_namespace)
+  basicAuth:
+    username: {name: clickhouse-metrics-reader, key: username}
+    password: {name: clickhouse-metrics-reader, key: password}
+  staticConfigs:
+    - targets: ["clickhouse.monitoring.svc.cluster.local:8123"]

@@ -1,0 +1,30 @@
+apiVersion: v1
+data:
+  remote-write.xml: |
+    <clickhouse>
+        <prometheus>
+            <port>9363</port>
+            <handlers>
+                <remote_write>
+                    <url>/write</url>
+                    <handler>
+                        <type>remote_write</type>
+                        <database>observability</database>
+                        <table>prometheus_metrics</table>
+                    </handler>
+                </remote_write>
+            </handlers>
+        </prometheus>
+    </clickhouse>
+  timeseries-profile.xml: |
+    <clickhouse>
+        <profiles>
+            <default>
+                <allow_experimental_time_series_table>1</allow_experimental_time_series_table>
+            </default>
+        </profiles>
+    </clickhouse>
+kind: ConfigMap
+metadata:
+  name: clickhouse-config
+  namespace: monitoring

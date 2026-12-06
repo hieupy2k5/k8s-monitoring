@@ -1,0 +1,19 @@
+spec:
+  template:
+    spec:
+      containers:
+        - name: clickhouse
+          ports:
+            - name: remote-write
+              containerPort: 9363
+          volumeMounts:
+            - name: config
+              mountPath: /etc/clickhouse-server/config.d/remote-write.xml
+              subPath: remote-write.xml
+            - name: config
+              mountPath: /etc/clickhouse-server/users.d/timeseries-profile.xml
+              subPath: timeseries-profile.xml
+      volumes:
+        - name: config
+          configMap:
+            name: clickhouse-config

@@ -1,0 +1,93 @@
+# Phat hien bat thuong THOI GIAN THUC bang z-score tren Prometheus.
+#   z = (gia tri hien tai - trung binh 1 gio) / do lech chuan 1 gio
+# Canh bao khi |z| > 3 (lech hon 3 do lech chuan so voi chinh no trong 1 gio qua) VA muc chenh lech
+# tuyet doi du lon (tranh bao gia voi series rat phang), VA series da co it nhat 30 phut lich su.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: k8s-lab-anomaly
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: lab.anomaly.recording
+      interval: 30s
+      rules:
+        # Tin hieu goc
+        - record: lab:container_cpu_cores:rate2m
+          expr: sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!="",container!="POD"}[2m]))
+        - record: lab:container_memory_bytes
+          expr: sum by (namespace, pod, container) (container_memory_working_set_bytes{container!="",container!="POD"})
+        - record: lab:namespace_network_rx_bytes:rate2m
+          expr: sum by (namespace) (rate(container_network_receive_bytes_total[2m]))
+        # Thong ke 1 gio (baseline ngan han)
+        - record: lab:container_cpu_cores:avg1h
+          expr: avg_over_time(lab:container_cpu_cores:rate2m[1h])
+        - record: lab:container_cpu_cores:stddev1h
+          expr: stddev_over_time(lab:container_cpu_cores:rate2m[1h])
+        - record: lab:container_memory_bytes:avg1h
+          expr: avg_over_time(lab:container_memory_bytes[1h])
+        - record: lab:container_memory_bytes:stddev1h
+          expr: stddev_over_time(lab:container_memory_bytes[1h])
+        - record: lab:namespace_network_rx_bytes:avg1h
+          expr: avg_over_time(lab:namespace_network_rx_bytes:rate2m[1h])
+        - record: lab:namespace_network_rx_bytes:stddev1h
+          expr: stddev_over_time(lab:namespace_network_rx_bytes:rate2m[1h])
+        # z-score (mau so toi thieu de tranh chia cho 0)
+        - record: lab:container_cpu_cores:zscore
+          expr: |
+            (lab:container_cpu_cores:rate2m - lab:container_cpu_cores:avg1h)
+            / clamp_min(lab:container_cpu_cores:stddev1h, 0.001)
+            and on (namespace, pod, container) count_over_time(lab:container_cpu_cores:rate2m[1h]) >= 60
+        - record: lab:container_memory_bytes:zscore
+          expr: |
+            (lab:container_memory_bytes - lab:container_memory_bytes:avg1h)
+            / clamp_min(lab:container_memory_bytes:stddev1h, 1048576)
+            and on (namespace, pod, container) count_over_time(lab:container_memory_bytes[1h]) >= 60
+        - record: lab:namespace_network_rx_bytes:zscore
+          expr: |
+            (lab:namespace_network_rx_bytes:rate2m - lab:namespace_network_rx_bytes:avg1h)
+            / clamp_min(lab:namespace_network_rx_bytes:stddev1h, 1024)
+            and on (namespace) count_over_time(lab:namespace_network_rx_bytes:rate2m[1h]) >= 60
+
+    - name: lab.anomaly
+      rules:
+        - alert: AnomalyContainerCPU
+          expr: |
+            abs(lab:container_cpu_cores:zscore) > 3
+            and on (namespace, pod, container)
+            abs(lab:container_cpu_cores:rate2m - lab:container_cpu_cores:avg1h) > 0.05
+          for: 2m
+          labels: {severity: warning, source: k8s-lab, detector: zscore-1h}
+          annotations:
+            summary: "CPU bất thường: {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} (z = {{ $value | printf \"%.1f\" }})"
+            description: "CPU lệch hơn 3 độ lệch chuẩn so với trung bình 1 giờ qua của chính container này."
+        - alert: AnomalyContainerMemory
+          expr: |
+            abs(lab:container_memory_bytes:zscore) > 3
+            and on (namespace, pod, container)
+            abs(lab:container_memory_bytes - lab:container_memory_bytes:avg1h) > 64 * 1024 * 1024
+          for: 2m
+          labels: {severity: warning, source: k8s-lab, detector: zscore-1h}
+          annotations:
+            summary: "Bộ nhớ bất thường: {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} (z = {{ $value | printf \"%.1f\" }})"
+            description: "Bộ nhớ lệch hơn 3 độ lệch chuẩn và hơn 64 MiB so với trung bình 1 giờ qua."
+        - alert: AnomalyNamespaceNetwork
+          expr: |
+            lab:namespace_network_rx_bytes:zscore > 3
+            and on (namespace)
+            (lab:namespace_network_rx_bytes:rate2m - lab:namespace_network_rx_bytes:avg1h) > 200 * 1024
+          for: 2m
+          labels: {severity: warning, source: k8s-lab, detector: zscore-1h}
+          annotations:
+            summary: "Lưu lượng mạng vào namespace {{ $labels.namespace }} tăng đột biến (z = {{ $value | printf \"%.1f\" }})"
+        # Phat hien dai han: diem bat thuong do ClickHouse tinh (so voi baseline 7 ngay), Prometheus scrape ve
+        - alert: LongTermBaselineAnomaly
+          # Chi canh bao khi TANG bat thuong (sau khi khoi dong lai, gia tri thap hon binh thuong la dieu de hieu)
+          expr: lab_longterm_anomaly_zscore > 5
+          for: 5m
+          labels: {severity: warning, source: k8s-lab, detector: robust-7d}
+          annotations:
+            summary: "{{ if eq $labels.metric \"cpu\" }}CPU{{ else }}Bộ nhớ{{ end }} của {{ $labels.namespace }}/{{ $labels.workload }}/{{ $labels.container }} cao bất thường so với 7 ngày qua (robust z = {{ $value | printf \"%.1f\" }})"
+            description: "So với trung vị và độ lệch tuyệt đối trung vị (MAD) của 7 ngày trước, tính trong ClickHouse."

@@ -1,0 +1,69 @@
+# Gui canh bao qua Telegram. Chi duoc helm-upgrade.sh nap khi Secret "alertmanager-telegram" da ton tai
+# (tao bang k8s-monitoring/telegram/setup-telegram.sh). Token va chat_id KHONG nam trong file nay.
+# Luu y: Helm thay the nguyen danh sach khi ghi de, nen secrets/routes/receivers duoi day la DAY DU
+# (giong alerting-values.yaml + phan Telegram).
+alertmanager:
+  alertmanagerSpec:
+    secrets:
+      - clickhouse-alert-writer
+      - alertmanager-telegram
+  templateFiles:
+    telegram.tmpl: |-
+      {{ define "telegram.lab" }}
+      {{- range .Alerts }}
+      {{ if eq .Status "firing" }}{{ if eq .Labels.severity "critical" }}🔴{{ else }}🟠{{ end }} <b>CẢNH BÁO</b>{{ else }}✅ <b>ĐÃ KHẮC PHỤC</b>{{ end }} · <b>{{ .Labels.alertname }}</b>
+      {{ .Annotations.summary }}
+      {{- if .Labels.namespace }}
+      • Namespace: <code>{{ .Labels.namespace }}</code>{{ end }}
+      {{- if .Labels.pod }}
+      • Pod: <code>{{ .Labels.pod }}</code>{{ end }}
+      {{- if .Labels.workload }}
+      • Workload: <code>{{ .Labels.workload }}</code>{{ end }}
+      {{- if .Labels.persistentvolumeclaim }}
+      • PVC: <code>{{ .Labels.persistentvolumeclaim }}</code>{{ end }}
+      {{- if .Labels.node }}
+      • Node: <code>{{ .Labels.node }}</code>{{ end }}
+      • Mức: {{ .Labels.severity }}{{ if .Labels.detector }} · bộ phát hiện: {{ .Labels.detector }}{{ end }}
+      • Bắt đầu: {{ (.StartsAt.Add 25200000000000).Format "15:04:05 02/01/2006" }} (giờ VN)
+      {{- if eq .Status "resolved" }}
+      • Kết thúc: {{ (.EndsAt.Add 25200000000000).Format "15:04:05 02/01/2006" }}{{ end }}
+      {{ end }}
+      {{- end }}
+  config:
+    templates:
+      - /etc/alertmanager/config/*.tmpl
+    route:
+      receiver: clickhouse-history
+      group_by: [alertname, namespace, pod, node]
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: [alertname = "Watchdog"]
+        - receiver: "null"
+          matchers: [alertname = "InfoInhibitor"]
+        # Canh bao cua de tai (source=k8s-lab) gui Telegram, roi di tiep xuong route ghi ClickHouse
+        - receiver: telegram
+          matchers: [source = "k8s-lab"]
+          continue: true
+        - receiver: clickhouse-history
+          matchers: [alertname =~ ".+"]
+    receivers:
+      - name: "null"
+      - name: clickhouse-history
+        webhook_configs:
+          - url: "http://clickhouse.monitoring.svc.cluster.local:8123/?query=INSERT%20INTO%20observability.alert_notifications_raw%20FORMAT%20JSONAsString"
+            send_resolved: true
+            max_alerts: 0
+            http_config:
+              basic_auth:
+                username: alert_writer
+                password_file: /etc/alertmanager/secrets/clickhouse-alert-writer/password
+      - name: telegram
+        telegram_configs:
+          - bot_token_file: /etc/alertmanager/secrets/alertmanager-telegram/bot_token
+            chat_id_file: /etc/alertmanager/secrets/alertmanager-telegram/chat_id
+            parse_mode: HTML
+            send_resolved: true
+            message: '{{ template "telegram.lab" . }}'

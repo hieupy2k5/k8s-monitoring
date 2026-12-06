@@ -1,0 +1,906 @@
+{
+ "uid": "k8s-lab-anomaly",
+ "title": "Kubernetes Lab — Phát hiện bất thường",
+ "description": "Hai bộ phát hiện: z-score 1 giờ (Prometheus, thời gian thực) và robust z-score 7 ngày (ClickHouse)",
+ "tags": [
+  "k8s-lab"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 41,
+ "editable": true,
+ "graphTooltip": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "now-3h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "ns",
+    "label": "Namespace",
+    "type": "custom",
+    "query": "demo,monitoring,kube-system",
+    "current": {
+     "text": "demo",
+     "value": "demo"
+    }
+   },
+   {
+    "name": "pod",
+    "label": "Pod",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prometheus"
+    },
+    "refresh": 2,
+    "query": {
+     "query": "label_values(lab:container_cpu_cores:rate2m{namespace=\"$ns\"}, pod)",
+     "refId": "pod"
+    }
+   },
+   {
+    "name": "wl",
+    "label": "Workload",
+    "type": "custom",
+    "query": "demo-api,clickhouse-0,monitoring-grafana",
+    "current": {
+     "text": "demo-api",
+     "value": "demo-api"
+    }
+   },
+   {
+    "name": "ch",
+    "label": "ClickHouse",
+    "type": "datasource",
+    "query": "grafana-clickhouse-datasource",
+    "current": {},
+    "hide": 2,
+    "refresh": 1
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "Thời gian thực – z-score so với 1 giờ qua (Prometheus)",
+   "id": 1,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "|z| CPU container (top 8)",
+   "description": "z = (giá trị hiện tại − trung bình 1 giờ) / độ lệch chuẩn 1 giờ. Vùng đỏ: |z| > 3",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "topk(8, abs(lab:container_cpu_cores:zscore))",
+     "legendFormat": "{{namespace}}/{{pod}}/{{container}}",
+     "refId": "A"
+    }
+   ],
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 15,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "line",
+      "stacking": {
+       "mode": "none"
+      },
+      "thresholdsStyle": {
+       "mode": "line+area"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 3
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "|z| bộ nhớ container (top 8)",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "topk(8, abs(lab:container_memory_bytes:zscore))",
+     "legendFormat": "{{namespace}}/{{pod}}/{{container}}",
+     "refId": "A"
+    }
+   ],
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 15,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "line",
+      "stacking": {
+       "mode": "none"
+      },
+      "thresholdsStyle": {
+       "mode": "line+area"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 3
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "CPU của $pod: giá trị hiện tại và dải bình thường (trung bình ± 3σ)",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "lab:container_cpu_cores:rate2m{namespace=\"$ns\",pod=\"$pod\"}",
+     "legendFormat": "hiện tại ({{container}})",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "lab:container_cpu_cores:avg1h{namespace=\"$ns\",pod=\"$pod\"}",
+     "legendFormat": "trung bình 1 giờ",
+     "refId": "B"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "lab:container_cpu_cores:avg1h{namespace=\"$ns\",pod=\"$pod\"} + 3 * lab:container_cpu_cores:stddev1h{namespace=\"$ns\",pod=\"$pod\"}",
+     "legendFormat": "+3σ",
+     "refId": "C"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "clamp_min(lab:container_cpu_cores:avg1h{namespace=\"$ns\",pod=\"$pod\"} - 3 * lab:container_cpu_cores:stddev1h{namespace=\"$ns\",pod=\"$pod\"}, 0)",
+     "legendFormat": "−3σ",
+     "refId": "D"
+    }
+   ],
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 15,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "line",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "+3σ"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "−3σ"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "trung bình 1 giờ"
+      },
+      "properties": [
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Bộ nhớ của $pod: giá trị hiện tại và dải bình thường (trung bình ± 3σ)",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "lab:container_memory_bytes{namespace=\"$ns\",pod=\"$pod\"}",
+     "legendFormat": "hiện tại ({{container}})",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "lab:container_memory_bytes:avg1h{namespace=\"$ns\",pod=\"$pod\"}",
+     "legendFormat": "trung bình 1 giờ",
+     "refId": "B"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "lab:container_memory_bytes:avg1h{namespace=\"$ns\",pod=\"$pod\"} + 3 * lab:container_memory_bytes:stddev1h{namespace=\"$ns\",pod=\"$pod\"}",
+     "legendFormat": "+3σ",
+     "refId": "C"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "clamp_min(lab:container_memory_bytes:avg1h{namespace=\"$ns\",pod=\"$pod\"} - 3 * lab:container_memory_bytes:stddev1h{namespace=\"$ns\",pod=\"$pod\"}, 0)",
+     "legendFormat": "−3σ",
+     "refId": "D"
+    }
+   ],
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 15,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "line",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "+3σ"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "−3σ"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "trung bình 1 giờ"
+      },
+      "properties": [
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 12,
+    "y": 9,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "table",
+   "title": "Cảnh báo bất thường đang hoạt động",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "ALERTS{detector!=\"\"}",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "transformations": [
+    {
+     "id": "filterFieldsByName",
+     "options": {
+      "include": {
+       "names": [
+        "alertname",
+        "alertstate",
+        "detector",
+        "namespace",
+        "pod",
+        "workload",
+        "container",
+        "metric"
+       ]
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "alertstate"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "firing": {
+            "color": "red"
+           },
+           "pending": {
+            "color": "orange"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [],
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 0,
+    "y": 17,
+    "w": 24,
+    "h": 6
+   }
+  },
+  {
+   "type": "row",
+   "title": "Dài hạn – so với 7 ngày qua (ClickHouse, robust z-score)",
+   "id": 7,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "table",
+   "title": "Điểm bất thường hiện tại (cập nhật mỗi 5 phút)",
+   "description": "Bộ nhớ tính bằng MiB, CPU tính bằng core. robust z = 0,6745 × (hiện tại − trung vị) / MAD; cảnh báo khi z > 5 trong 5 phút.",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT metric AS `Chỉ số`, namespace AS `Namespace`, workload AS `Workload`, container AS `Container`,\n       if(metric = 'memory', current / 1048576, current) AS `Hiện tại`, if(metric = 'memory', baseline_median / 1048576, baseline_median) AS `Trung vị 7 ngày`,\n       round(zscore, 1) AS `z`, baseline_points AS `Số khung nền`\nFROM observability.anomaly_scores ORDER BY zscore DESC LIMIT 15",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "transformations": [],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "z"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 3.5
+          },
+          {
+           "color": "red",
+           "value": 5
+          }
+         ]
+        }
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Hiện tại"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 3
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Trung vị 7 ngày"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 3
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [],
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 8,
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 24,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "$wl: CPU theo khung 5 phút so với trung vị 7 ngày",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 0,
+     "queryType": "timeseries",
+     "rawSql": "SELECT bucket AS time, greatest(max_value - min_value, 0) / 300 AS `CPU (core)`\nFROM observability.metric_rollup_5m_view\nWHERE metric_name = 'container_cpu_usage_seconds_total' AND tags['namespace'] = '$ns' AND startsWith(tags['pod'], '$wl')\n  AND tags['container'] NOT IN ('', 'POD') AND bucket >= toDateTime($__fromTime) AND bucket <= toDateTime($__toTime) ORDER BY time",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    },
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 0,
+     "queryType": "timeseries",
+     "rawSql": "SELECT t AS time, med AS `Trung vị 7 ngày` FROM (SELECT any(baseline_median) AS med FROM observability.anomaly_scores WHERE metric = 'cpu' AND namespace = '$ns' AND workload = '$wl')\nARRAY JOIN [toDateTime($__fromTime), toDateTime($__toTime)] AS t ORDER BY t",
+     "refId": "B",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 15,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "line",
+      "stacking": {
+       "mode": "none"
+      },
+      "insertNulls": 600000
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 24,
+    "h": 8
+   }
+  },
+  {
+   "type": "table",
+   "title": "Lịch sử bất thường dài hạn (z > 5)",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT min(computed_at) AS `Bắt đầu`, max(computed_at) AS `Lần cuối`, metric AS `Chỉ số`, namespace AS `Namespace`, workload AS `Workload`, container AS `Container`,\n       round(max(zscore), 1) AS `z lớn nhất`, count() AS `Số lần (5 phút)`\nFROM observability.anomaly_history WHERE $__timeFilter(computed_at)\nGROUP BY metric, namespace, workload, container, toStartOfHour(computed_at) ORDER BY `Bắt đầu` DESC LIMIT 100",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "transformations": [],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [],
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 10,
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 24,
+    "h": 7
+   }
+  }
+ ]
+}

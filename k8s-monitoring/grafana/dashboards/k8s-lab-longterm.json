@@ -1,0 +1,867 @@
+{
+ "uid": "k8s-lab-longterm",
+ "title": "Kubernetes Lab — Lưu trữ dài hạn (ClickHouse)",
+ "description": "Phân tích dài hạn từ ClickHouse: độ phủ dữ liệu, khoảng trống, lịch sử cảnh báo, restart",
+ "tags": [
+  "k8s-lab"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 41,
+ "editable": true,
+ "graphTooltip": 1,
+ "refresh": "",
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "ch",
+    "label": "ClickHouse",
+    "type": "datasource",
+    "query": "grafana-clickhouse-datasource",
+    "current": {},
+    "hide": 2,
+    "refresh": 1
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "Kho dữ liệu dài hạn",
+   "id": 1,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Mẫu đã lưu (thô)",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT count() AS samples FROM observability.`.inner_id.samples.0da4deb3-57f6-4edb-8852-e02078572ea9`",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "orientation": "horizontal"
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Dung lượng trên đĩa",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT sum(bytes_on_disk) AS bytes FROM system.parts WHERE database='observability' AND active",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "orientation": "horizontal"
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Số chuỗi (series)",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT uniqExact(id) AS series FROM observability.`.inner_id.tags.0da4deb3-57f6-4edb-8852-e02078572ea9`",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "orientation": "horizontal"
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Dữ liệu từ ngày",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT toUnixTimestamp(min(bucket))*1000 AS first FROM observability.metric_rollup_5m",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "time:DD/MM/YYYY HH:mm",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "orientation": "horizontal"
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Độ trễ ghi hiện tại",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT dateDiff('second', max(timestamp), now64(3)) AS lag FROM observability.metric_samples WHERE metric_name='up' AND timestamp > now() - INTERVAL 1 DAY",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 60
+       },
+       {
+        "color": "red",
+        "value": 300
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "orientation": "horizontal"
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 16,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Cảnh báo đã lưu",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT count() AS alerts FROM observability.alert_events WHERE status='firing' AND alertname != 'PipelineSelfTest'",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "orientation": "horizontal"
+   },
+   "id": 7,
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "row",
+   "title": "Độ phủ dữ liệu và khoảng trống",
+   "id": 8,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Số mẫu 'up' nhận được mỗi 5 phút",
+   "description": "Khi hệ thống chạy, mỗi 5 phút ClickHouse nhận đều khoảng 200 mẫu 'up'. Khoảng không có cột = không có dữ liệu (Prometheus không scrape được, thường do máy tắt hoặc ngủ).",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 0,
+     "queryType": "timeseries",
+     "rawSql": "SELECT bucket AS time, sum(samples) AS samples\nFROM observability.metric_rollup_5m_view\nWHERE metric_name = 'up' AND bucket >= toDateTime($__fromTime) AND bucket <= toDateTime($__toTime)\nGROUP BY time ORDER BY time",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 70,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "bars",
+      "stacking": {
+       "mode": "none"
+      },
+      "insertNulls": 600000
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "hidden",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 24,
+    "h": 7
+   }
+  },
+  {
+   "type": "table",
+   "title": "Các khoảng trống dữ liệu > 5 phút",
+   "description": "Phát hiện tự động bằng SQL: hai lần scrape liên tiếp cách nhau quá 5 phút. Đối chiếu với nhật ký Sleep/Shutdown của Windows trong báo cáo.",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT prev_ts AS `Bắt đầu`, ts AS `Kết thúc`, round(dateDiff('second', prev_ts, ts)/60, 1) AS `Phút`\nFROM (\n  SELECT ts, lagInFrame(ts) OVER (ORDER BY ts ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS prev_ts\n  FROM (SELECT DISTINCT toDateTime(timestamp) AS ts FROM observability.metric_samples\n        WHERE metric_name = 'up' AND $__timeFilter(timestamp))\n)\nWHERE prev_ts > toDateTime(0) AND dateDiff('second', prev_ts, ts) > 300\nORDER BY `Bắt đầu` DESC",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "transformations": [],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Phút"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "m"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [],
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 10,
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 10,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Bộ nhớ container namespace monitoring (gộp 5 phút)",
+   "description": "Dùng bảng gộp 5 phút. Khoảng không có dữ liệu được để trống (không nối thẳng).",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 0,
+     "queryType": "timeseries",
+     "rawSql": "SELECT bucket AS time, concat(tags['pod'], ' / ', tags['container']) AS series, avg_value / 1048576 AS memory_mib\nFROM observability.metric_rollup_5m_view\nWHERE metric_name = 'container_memory_working_set_bytes' AND tags['namespace'] = 'monitoring'\n  AND tags['container'] NOT IN ('', 'POD') AND bucket >= toDateTime($__fromTime) AND bucket <= toDateTime($__toTime)\nORDER BY time",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decmbytes",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 15,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "line",
+      "stacking": {
+       "mode": "none"
+      },
+      "insertNulls": 600000
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "hidden",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 11,
+   "gridPos": {
+    "x": 10,
+    "y": 13,
+    "w": 14,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Sự cố và cảnh báo (lưu dài hạn)",
+   "id": 12,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 22,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "table",
+   "title": "Lịch sử cảnh báo (Alertmanager → ClickHouse)",
+   "description": "Mỗi dòng là một sự cố: thời điểm bắt đầu firing, thời điểm resolved và thời lượng.",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 1,
+     "queryType": "table",
+     "rawSql": "SELECT min(starts_at) AS `Bắt đầu`, maxIf(ends_at, status = 'resolved') AS `Kết thúc`,\n       alertname AS `Cảnh báo`, severity AS `Mức`, namespace AS `Namespace`,\n       multiIf(node != '', node, any(labels)['persistentvolumeclaim'] != '', any(labels)['persistentvolumeclaim'],\n               any(labels)['statefulset'] != '', any(labels)['statefulset'], pod) AS `Đối tượng`,\n       dateDiff('second', min(starts_at), maxIf(ends_at, status = 'resolved')) AS `Thời lượng`,\n       argMax(summary, received_at) AS `Nội dung`\nFROM observability.alert_events\nWHERE $__timeFilter(received_at) AND alertname != 'PipelineSelfTest'\nGROUP BY fingerprint, alertname, severity, namespace, pod, node, starts_at\nORDER BY `Bắt đầu` DESC LIMIT 200",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "transformations": [],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Thời lượng"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Mức"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "critical": {
+            "color": "red"
+           },
+           "warning": {
+            "color": "orange"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Nội dung"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 420
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [],
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 13,
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 13
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Số lần restart container theo giờ (ClickHouse)",
+   "description": "Tính từ bộ đếm restart trong bảng gộp 5 phút",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 0,
+     "queryType": "timeseries",
+     "rawSql": "SELECT toStartOfHour(bucket) AS time, tags['namespace'] AS series, sum(d) AS restarts FROM (\n  SELECT bucket, tags, greatest(max_value - min_value, 0) AS d FROM observability.metric_rollup_5m_view\n  WHERE metric_name = 'kube_pod_container_status_restarts_total' AND bucket >= toDateTime($__fromTime) AND bucket <= toDateTime($__toTime))\nGROUP BY time, series HAVING restarts > 0 ORDER BY time",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 70,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "bars",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 14,
+   "gridPos": {
+    "x": 0,
+    "y": 36,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Số cảnh báo firing theo giờ",
+   "description": "",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-clickhouse-datasource",
+      "uid": "${ch}"
+     },
+     "editorType": "sql",
+     "format": 0,
+     "queryType": "timeseries",
+     "rawSql": "SELECT toStartOfHour(received_at) AS time, severity AS series, count() AS alerts FROM observability.alert_events\nWHERE status = 'firing' AND alertname != 'PipelineSelfTest' AND $__timeFilter(received_at) GROUP BY time, series ORDER BY time",
+     "refId": "A",
+     "pluginVersion": "4.23.4"
+    }
+   ],
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "${ch}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 70,
+      "showPoints": "never",
+      "spanNulls": false,
+      "drawStyle": "bars",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 15,
+   "gridPos": {
+    "x": 12,
+    "y": 36,
+    "w": 12,
+    "h": 8
+   }
+  }
+ ]
+}

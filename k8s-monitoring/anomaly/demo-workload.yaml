@@ -1,0 +1,30 @@
+# Workload mau co tai on dinh de lam du lieu nen cho phat hien bat thuong.
+# Kich ban kiem thu se `kubectl exec` vao pod de tao dot bien CPU/bo nho ma KHONG khoi dong lai pod
+# (giu nguyen series trong Prometheus va baseline trong ClickHouse).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-api
+  namespace: demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: demo-api}
+  template:
+    metadata:
+      labels: {app: demo-api}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: app
+          image: busybox:1.36.1
+          # Moi giay lam mot luong viec nho (~2-4% CPU), dao dong nhe nhu ung dung that
+          command: ["sh", "-c", "while true; do n=$((1500 + RANDOM % 1000)); i=0; while [ $i -lt $n ]; do i=$((i+1)); done; sleep 1; done"]
+          resources:
+            requests: {cpu: 20m, memory: 16Mi}
+            limits: {cpu: 500m, memory: 320Mi}

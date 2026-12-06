@@ -1,0 +1,80 @@
+# Bo sung cho kube-prometheus-stack: Alertmanager + node-exporter textfile collector.
+# Nap cung cac file values khac bang k8s-monitoring/helm-upgrade.sh
+
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    # Mat khau user ClickHouse alert_writer (tao boi clickhouse/create-alert-writer.sh),
+    # mount tai /etc/alertmanager/secrets/clickhouse-alert-writer/
+    secrets:
+      - clickhouse-alert-writer
+    retention: 120h
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: clickhouse-history
+      group_by: [alertname, namespace, pod, node]
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers:
+            - alertname = "Watchdog"
+        - receiver: "null"
+          matchers:
+            - alertname = "InfoInhibitor"
+    inhibit_rules:
+      - source_matchers: [severity = "critical"]
+        target_matchers: [severity = "warning"]
+        equal: [namespace, alertname]
+    receivers:
+      - name: "null"
+      - name: clickhouse-history
+        webhook_configs:
+          # Moi thong bao (firing/resolved) duoc ghi nguyen van JSON vao ClickHouse;
+          # materialized view alert_events_mv tach thanh tung dong canh bao.
+          - url: "http://clickhouse.monitoring.svc.cluster.local:8123/?query=INSERT%20INTO%20observability.alert_notifications_raw%20FORMAT%20JSONAsString"
+            send_resolved: true
+            max_alerts: 0
+            http_config:
+              basic_auth:
+                username: alert_writer
+                password_file: /etc/alertmanager/secrets/clickhouse-alert-writer/password
+
+prometheus-node-exporter:
+  extraArgs:
+    - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+    - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+    - --collector.textfile.directory=/host/root/var/lib/node_exporter/textfile
+  prometheus:
+    monitor:
+      relabelings:
+        # Gan ten node (thay vi chi co IP) de dashboard/canh bao hien thi theo node
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+      metricRelabelings:
+        # Metric textfile local_path_pvc_used_bytes mang nhan namespace cua PVC; Prometheus doi no thanh
+        # exported_namespace (trung voi namespace cua target) -> tra lai ten namespace cho dung.
+        - sourceLabels: [__name__, exported_namespace]
+          regex: 'local_path_pvc_used_bytes;(.+)'
+          targetLabel: namespace
+          replacement: '$1'
+        - action: labeldrop
+          regex: exported_namespace
