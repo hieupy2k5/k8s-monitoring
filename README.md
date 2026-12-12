@@ -1,6 +1,6 @@
 # Giám sát Kubernetes với Prometheus, Grafana và ClickHouse
 
-Mã nguồn của đề tài *Thiết kế và triển khai nền tảng giám sát Kubernetes dùng Prometheus, Grafana, Docker và Linux; tích hợp ClickHouse để lưu trữ và phân tích dữ liệu quan sát dài hạn* (INT3132 – Dự án công nghệ, Trường Đại học Công nghệ, ĐHQGHN).
+Mã nguồn của đề tài *Thiết kế và triển khai hệ thống giám sát Kubernetes với lưu trữ dài hạn trên ClickHouse* (INT3132 – Dự án công nghệ, Trường Đại học Công nghệ, ĐHQGHN).
 
 Prometheus thu thập số liệu từ cụm Kubernetes và gửi một phần sang ClickHouse bằng remote write để lưu dài hạn. Alertmanager gửi cảnh báo qua Telegram và ghi lịch sử vào ClickHouse. Grafana đọc cả Prometheus lẫn ClickHouse. Hệ thống có thêm hai bộ phát hiện bất thường: z-score 1 giờ trên Prometheus và robust z-score trên ClickHouse.
 
